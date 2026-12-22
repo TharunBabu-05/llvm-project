@@ -377,8 +377,9 @@ inline BasicBlock *splitBlockBefore(BasicBlock *Old, Instruction *SplitPt,
 /// given a suffix of 'Suffix'. Returns new basic block to which predecessors
 /// from Preds are now pointing.
 ///
-/// If BB is a landingpad block then additional basicblock might be introduced.
-/// It will have Suffix+".split_lp". See SplitLandingPadPredecessors for more
+/// If BB is a landingpad block then one or two additional basic blocks might be
+/// introduced, with the suffixes Suffix+".split-lp" and
+/// Suffix+".split-lp.backedge". See SplitLandingPadPredecessors for more
 /// details on this case.
 ///
 /// This currently updates the LLVM IR, DominatorTree, LoopInfo, and LCCSA but
@@ -398,8 +399,9 @@ LLVM_ABI BasicBlock *SplitBlockPredecessors(
 /// given a suffix of 'Suffix'. Returns new basic block to which predecessors
 /// from Preds are now pointing.
 ///
-/// If BB is a landingpad block then additional basicblock might be introduced.
-/// It will have Suffix+".split_lp". See SplitLandingPadPredecessors for more
+/// If BB is a landingpad block then one or two additional basic blocks might be
+/// introduced, with the suffixes Suffix+".split-lp" and
+/// Suffix+".split-lp.backedge". See SplitLandingPadPredecessors for more
 /// details on this case.
 ///
 /// This currently updates the LLVM IR, DominatorTree, LoopInfo, and LCCSA but
@@ -417,6 +419,15 @@ LLVM_ABI BasicBlock *SplitBlockPredecessors(
 /// predecessors of OrigBB. The landingpad instruction OrigBB is clone into both
 /// of the new basic blocks. The new blocks are given the suffixes 'Suffix1' and
 /// 'Suffix2', and are returned in the NewBBs vector.
+///
+/// If LI is given, and OrigBB is the header of a loop, then the remaining
+/// OrigBB loop backedges get their own new block with the suffix
+/// Suffix2 + ".backedge". OrigBB stays the header of the loop, unless Preds
+/// lists all its predecessors.
+///
+/// If LI is given and OrigBB is a loop header, Preds must not contain both
+/// entries to that loop and its backedges, unless it lists all predecessors of
+/// OrigBB. TODO: Support this case.
 ///
 /// This currently updates the LLVM IR, DominatorTree, LoopInfo, and LCCSA but
 /// no other analyses. In particular, it does not preserve LoopSimplify

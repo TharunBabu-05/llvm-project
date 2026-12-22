@@ -1463,13 +1463,26 @@ static void SplitLandingPadPredecessorsImpl(
 
   BasicBlock *NewBB1 = CreateBlockForPreds(Preds, Suffix1);
 
-  // Create another basic block for the rest of OrigBB's predecessors.
-  SmallVector<BasicBlock *, 8> NewBB2Preds;
-  for (BasicBlock *Pred : predecessors(OrigBB))
-    if (Pred != NewBB1)
-      NewBB2Preds.push_back(Pred);
+  // If the landingpad is the header of a loop, separate the other predecessors
+  // from the backedges, so that OrigBB stays the header block.
+  Loop *L = LI ? LI->getLoopFor(OrigBB) : nullptr;
+  bool SplitBackedges = L && L->getHeader() == OrigBB;
+
+  // Create basic blocks for the rest of OrigBB's predecessors.
+  SmallVector<BasicBlock *, 8> NewBB2Preds, BackedgePreds;
+  for (BasicBlock *Pred : predecessors(OrigBB)) {
+    if (Pred == NewBB1)
+      continue;
+    if (SplitBackedges && L->contains(Pred)) {
+      BackedgePreds.push_back(Pred);
+      continue;
+    }
+    NewBB2Preds.push_back(Pred);
+  }
   if (!NewBB2Preds.empty())
     CreateBlockForPreds(NewBB2Preds, Suffix2);
+  if (!BackedgePreds.empty())
+    CreateBlockForPreds(BackedgePreds, Twine(Suffix2) + ".backedge");
 
   // Clone the landingpad instruction into each new block.
   LandingPadInst *LPad = OrigBB->getLandingPadInst();
